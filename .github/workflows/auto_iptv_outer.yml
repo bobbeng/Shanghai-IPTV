@@ -36,7 +36,9 @@ jobs:
 
       - name: 转换为 UDPXY 格式生成 iptv.m3u8
         run: |
-          sed 's|rtp://|http://10.0.8.1|g' tel_mu.m3u8 > iptv.m3u8
+          IP="10.0.8.1"
+          PORT="4022"
+          sed "s|rtp://|http://${IP}:${PORT}/rtp/|g" tel_mu.m3u8 > iptv.m3u8
 
       - name: 提交生成的 iptv.m3u8 到仓库
         run: |
