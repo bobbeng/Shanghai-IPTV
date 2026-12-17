@@ -21,7 +21,14 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@https://github.com"
-          git remote add upstream https://github.com || true
+          
+          PROTO="https://"
+          HOST="github.com"
+          REPO_PATH="/ihipop/Shanghai-IPTV.git"
+          UPSTREAM_URL="${PROTO}${HOST}${REPO_PATH}"
+          
+          git remote remove upstream 2>/dev/null || true
+          git remote add upstream "$UPSTREAM_URL"
           git fetch upstream
           git checkout upstream/master -- .
           git reset HEAD .github/ || true
@@ -34,10 +41,15 @@ jobs:
 
       - name: 运行 export.php 生成 UDPXY 列表
         run: |
-          php export.php "file=iptv.m3u8&epg=erw&udpxy=http://10.0.8.1:4022&logo_prefix=https://jsdelivr.net"
+          PROTO="https://"
+          CDN_HOST="cdn.jsdelivr.net"
+          CDN_PATH="/gh/ihipop/Shanghai-IPTV@master/"
+          LOGO_URL="${PROTO}${CDN_HOST}${CDN_PATH}"
+          
+          php export.php "file=iptv.m3u8&epg=erw&udpxy=http://10.0.8.1:4022&logo_prefix=${LOGO_URL}"
 
       - name: 提交生成的 iptv.m3u8 到仓库
         run: |
           git add -A
           git commit -m "chore: auto update iptv.m3u8" || exit 0
-          git push origin master
+          git push origin HEAD
