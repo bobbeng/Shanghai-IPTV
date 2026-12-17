@@ -1,0 +1,47 @@
+name: 自动同步上游并导出 UDPXY 列表
+
+on:
+  schedule:
+    - cron: '0 20 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-iptv-in:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出当前仓库
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: 同步上游最新频道数据与台标
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          
+          PROTO="https://"
+          HOST="github.com"
+          REPO_PATH="/ihipop/Shanghai-IPTV.git"
+          UPSTREAM_URL="${PROTO}${HOST}${REPO_PATH}"
+          
+          git remote remove upstream 2>/dev/null || true
+          git remote add upstream "$UPSTREAM_URL"
+          git fetch upstream
+          git checkout upstream/master -- .
+          git reset HEAD .github/ || true
+          git checkout -- .github/ || true
+
+      - name: 转换为纯净 UDPXY 格式生成 iptv.m3u8
+        run: |
+          IP="192.168.1.3"
+          PORT="4022"
+          sed -e "s|rtp://|http://${IP}:${PORT}/rtp/|g" -e 's|?fcc=.*||g' tel_mu.m3u8 > iptv.m3u8
+
+      - name: 提交生成的 iptv.m3u8 到仓库
+        run: |
+          git add -A
+          git commit -m "chore: auto update iptv.m3u8" || exit 0
+          git push origin HEAD
