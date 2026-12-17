@@ -1,13 +1,9 @@
 name: 自动同步上游并导出 UDPXY 列表
 
 on:
-  # 每天北京时间凌晨 4:00 自动运行一次
   schedule:
     - cron: '0 20 * * *'
-  # 支持在 GitHub 页面手动点击触发
   workflow_dispatch:
-  push:
-    branches: [ master ]
 
 permissions:
   contents: write
@@ -18,27 +14,30 @@ jobs:
     steps:
       - name: 检出当前仓库
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: 同步上游 ihipop/Shanghai-IPTV 最新代码与台标
+      - name: 同步上游最新频道数据与台标
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@https://github.com"
           git remote add upstream https://github.com || true
           git fetch upstream
-          git reset --hard upstream/master
+          git checkout upstream/master -- .
+          git reset HEAD .github/ || true
+          git checkout -- .github/ || true
 
       - name: 安装 PHP 环境
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
 
-      - name: 运行仓库自带 export.php 生成 UDPXY 列表
+      - name: 运行 export.php 生成 UDPXY 列表
         run: |
-          # 生成带台标、EPG、且已替换为内网 192.168.1.3:4022 的播放列表（不加 fcc 参数）
-          php export.php "file=iptv.m3u8&epg=erw&udpxy=http://10.0.8.1:4022&logo_prefix=https://cdn.jsdelivr.net/gh/ihipop/Shanghai-IPTV@master/tv-logo/"
+          php export.php "file=iptv.m3u8&epg=erw&udpxy=http://10.0.8.1:4022&logo_prefix=https://jsdelivr.net"
 
       - name: 提交生成的 iptv.m3u8 到仓库
         run: |
-          git add iptv.m3u8
+          git add -A
           git commit -m "chore: auto update iptv.m3u8" || exit 0
-          git push --force origin master
+          git push origin master
