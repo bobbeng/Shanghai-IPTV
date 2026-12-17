@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: 检出当前仓库
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -34,11 +34,11 @@ jobs:
           git reset HEAD .github/ || true
           git checkout -- .github/ || true
 
-      - name: 转换为 UDPXY 格式生成 iptv.m3u8
+      - name: 转换为纯净 UDPXY 格式生成 iptv.m3u8
         run: |
           IP="10.0.8.1"
           PORT="4022"
-          sed "s|rtp://|http://${IP}:${PORT}/rtp/|g" tel_mu.m3u8 > iptv.m3u8
+          sed -e "s|rtp://|http://${IP}:${PORT}/rtp/|g" -e 's|?fcc=.*||g' tel_mu.m3u8 > iptv.m3u8
 
       - name: 提交生成的 iptv.m3u8 到仓库
         run: |
