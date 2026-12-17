@@ -34,27 +34,12 @@ jobs:
           git reset HEAD .github/ || true
           git checkout -- .github/ || true
 
-      - name: 安装 PHP 环境
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.2'
-          tools: composer:v2
-
-      - name: 安装 Composer 依赖
-        run: composer install --no-dev --no-interaction --prefer-dist
-
-      - name: 运行 export.php 生成 UDPXY 列表
+      - name: 转换为 UDPXY 格式生成 iptv.m3u8
         run: |
-          PROTO="https://"
-          CDN_HOST="cdn.jsdelivr.net"
-          CDN_PATH="/gh/ihipop/Shanghai-IPTV@master/"
-          LOGO_URL="${PROTO}${CDN_HOST}${CDN_PATH}"
-          
-          php export.php "file=iptv.m3u8&epg=erw&udpxy=http://10.0.8.1:4022&logo_prefix=${LOGO_URL}"
+          sed 's|rtp://|http://10.0.8.1|g' tel_mu.m3u8 > iptv.m3u8
 
       - name: 提交生成的 iptv.m3u8 到仓库
         run: |
-          rm -rf vendor
           git add -A
           git commit -m "chore: auto update iptv.m3u8" || exit 0
           git push origin HEAD
