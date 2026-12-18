@@ -1,4 +1,4 @@
-name: 合并三源生成全屋融合 IPTV 列表
+name: 合并三源生成全屋融合 IPTV 与广播列表
 
 on:
   schedule:
@@ -94,11 +94,10 @@ jobs:
                       name = name.strip()
                       url = url.strip()
                       if name and url:
-                          # 加上 radio="true" 标签，方便 Kodi 和 APTV 识别为音频电台
                           out_lines.append(f'#EXTINF:-1 tvg-name="{name}" group-title="{GROUP3_NAME}" radio="true",{name}\n')
                           out_lines.append(f'{url}\n')
 
-          with open("iptv_all.m3u8", "w", encoding="utf-8") as f:
+          with open("iptv_radio.m3u8", "w", encoding="utf-8") as f:
               f.writelines(out_lines)
           EOF
 
