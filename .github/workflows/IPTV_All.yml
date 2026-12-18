@@ -1,0 +1,96 @@
+name: 合并双源生成全屋 IPTV 列表
+
+on:
+  # 方式一：当原有 workflow 更新并推送 iptv_in.m3u8 时自动触发（注：默认 GITHUB_TOKEN 推送不会触发其他 workflow，建议保留下方定时任务作为保底）
+  push:
+    paths:
+      - 'iptv_in.m3u8'
+  # 方式二：每天 20:15 定时执行（错开原 workflow 的 20:00，确保拿到最新生成的 iptv_in.m3u8）
+  schedule:
+    - cron: '15 20 * * *'
+  # 支持手动点击立即运行
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  merge-iptv:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出当前仓库最新文件
+        uses: actions/checkout@v5
+
+      - name: 下载第二个源并与现有的 iptv_in.m3u8 合并
+        run: |
+          HOST_PREFIX="raw."
+          HOST_DOMAIN="githubusercontent.com"
+          SECOND_PATH="/Kimentanm/aptv/master/m3u/iptv.m3u"
+          curl -sSL "https://${HOST_PREFIX}${HOST_DOMAIN}${SECOND_PATH}" -o second_source.m3u
+
+
+          python3 - << 'EOF'
+          import re
+
+          GROUP1_NAME = "上海电信直播"
+          GROUP2_NAME = "网络回看频道"
+
+          epg1 = "http://" + "e.erw.cc/e.xml.gz"
+          epg2 = "https://" + "epg.aptv.app/pp.xml.gz"
+          epg_all = f"{epg1},{epg2}"
+
+          out_lines = []
+          # 全局头只合并 EPG，不设全局 catchup（防止污染第一源的组播频道）
+          out_lines.append(f'#EXTM3U name="全屋融合IPTV" url-tvg="{epg_all}" x-tvg-url="{epg_all}"\n')
+
+          # 1. 直接读取仓库里已有的 iptv_in.m3u8 -> 归入「上海电信直播」
+          with open("iptv_in.m3u8", "r", encoding="utf-8") as f:
+              for line in f:
+                  s = line.strip()
+                  if not s or s.startswith("#EXTM3U"):
+                      continue
+                  if s.startswith("#EXTINF:"):
+                      if 'group-title="' in s:
+                          s = re.sub(r'group-title="[^"]+"', f'group-title="{GROUP1_NAME}"', s)
+                      else:
+                          prefix, title = s.rsplit(",", 1)
+                          s = f'{prefix} group-title="{GROUP1_NAME}",{title}'
+                      out_lines.append(s + "\n")
+                  else:
+                      out_lines.append(s + "\n")
+
+          # 2. 处理第二个源 (second_source.m3u) -> 归入「网络回看频道」
+          catchup_attr = 'catchup="append" catchup-source="?playseek=${(b)yyyyMMddHHmmss}-${(e)yyyyMMddHHmmss}"'
+          with open("second_source.m3u", "r", encoding="utf-8") as f:
+              for line in f:
+                  s = line.strip()
+                  if not s or s.startswith("#EXTM3U") or s.startswith("#EXT-X-"):
+                      continue
+                  if s.startswith("#EXTINF:"):
+                      if 'group-title="' in s:
+                          s = re.sub(r'group-title="[^"]+"', f'group-title="{GROUP2_NAME}"', s)
+                      else:
+                          prefix, title = s.rsplit(",", 1)
+                          s = f'{prefix} group-title="{GROUP2_NAME}",{title}'
+                      
+                      if "catchup=" not in s:
+                          prefix, title = s.rsplit(",", 1)
+                          s = f'{prefix} {catchup_attr},{title}'
+                      
+                      out_lines.append(s + "\n")
+                  else:
+                      out_lines.append(s + "\n")
+
+          with open("iptv_all.m3u8", "w", encoding="utf-8") as f:
+              f.writelines(out_lines)
+          EOF
+
+          rm -f second_source.m3u
+
+      - name: 提交生成的 iptv_all.m3u8 到仓库
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          git add iptv_all.m3u8
+          git commit -m "chore: auto merge iptv_all.m3u8" || exit 0
+          git push origin HEAD
