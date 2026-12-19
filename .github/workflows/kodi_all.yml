@@ -1,0 +1,107 @@
+name: 合并双源生成 Kodi 专用全能列表
+
+on:
+  schedule:
+    - cron: '35 20 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-kodi-all:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出当前仓库
+        uses: actions/checkout@v5
+
+      - name: 合并上海电信直播与网络回看源
+        run: |
+          HOST_PREFIX="raw."
+          HOST_DOMAIN="githubusercontent.com"
+          BASE_URL="https://${HOST_PREFIX}${HOST_DOMAIN}"
+
+          curl -sSL "${BASE_URL}/bobbeng/Shanghai-IPTV/refs/heads/master/iptv_in.m3u8" -o src1.m3u8
+          curl -sSL "${BASE_URL}/Kimentanm/aptv/master/m3u/iptv.m3u" -o src2.m3u
+
+          python3 - << 'EOF'
+          import re
+
+          GROUP1_NAME = "上海电信直播"
+          GROUP2_NAME = "网络回看频道"
+
+          epg1 = "http://" + "e.erw.cc/e.xml.gz"
+          epg2 = "https://" + "epg.aptv.app/pp.xml.gz"
+          epg_all = f"{epg1},{epg2}"
+
+          b_time = "$" + "{(b)yyyyMMddHHmmss}"
+          e_time = "$" + "{(e)yyyyMMddHHmmss}"
+
+          out_lines = []
+          out_lines.append(f'#EXTM3U url-tvg="{epg_all}" x-tvg-url="{epg_all}"\n')
+
+          # 1. 处理上海电信组播源 -> 归入「上海电信直播」
+          with open("src1.m3u8", "r", encoding="utf-8", errors="ignore") as f:
+              for line in f:
+                  s = line.strip()
+                  if not s or s.startswith("#EXTM3U"):
+                      continue
+                  if s.startswith("#EXTINF:"):
+                      s = re.sub(r'group-title="[^"]+"', f'group-title="{GROUP1_NAME}"', s)
+                      out_lines.append(s + "\n")
+                  else:
+                      out_lines.append(s + "\n")
+
+          # 2. 处理网络回看源 -> 归入「网络回看频道」并修复 Kodi 请求头
+          with open("src2.m3u", "r", encoding="utf-8", errors="ignore") as f:
+              lines = f.readlines()
+
+          for i in range(len(lines)):
+              s = lines[i].strip()
+              if not s or s.startswith("#EXTM3U") or s.startswith("#EXT-X-"):
+                  continue
+              if s.startswith("#EXTINF:"):
+                  ua_match = re.search(r'http-user-agent="([^"]+)"', s)
+                  ref_match = re.search(r'http-referer="([^"]+)"', s)
+                  hdr_match = re.search(r'http-header="([^"]+)"', s)
+
+                  s_clean = re.sub(r'\s*http-user-agent="[^"]+"', '', s)
+                  s_clean = re.sub(r'\s*http-referer="[^"]+"', '', s_clean)
+                  s_clean = re.sub(r'\s*http-header="[^"]+"', '', s_clean)
+                  s_clean = re.sub(r'\s*catchup="[^"]+"', '', s_clean)
+                  s_clean = re.sub(r'\s*catchup-source="[^"]+"', '', s_clean)
+
+                  s_clean = re.sub(r'group-title="[^"]+"', f'group-title="{GROUP2_NAME}"', s_clean)
+
+                  next_url = lines[i + 1].strip() if i + 1 < len(lines) else ""
+                  if "101.35.240.114" in next_url:
+                      sep = "&" if "?" in next_url else "?"
+                      catchup_tag = f'catchup="append" catchup-source="{sep}playseek={b_time}-{e_time}"'
+                      prefix, title = s_clean.rsplit(",", 1)
+                      s_clean = f'{prefix} {catchup_tag},{title}'
+
+                  out_lines.append(s_clean + "\n")
+                  if ua_match:
+                      out_lines.append(f'#EXTVLCOPT:http-user-agent={ua_match.group(1)}\n')
+                  if ref_match:
+                      out_lines.append(f'#EXTVLCOPT:http-referer={ref_match.group(1)}\n')
+                  if hdr_match and "=" in hdr_match.group(1):
+                      k, v = hdr_match.group(1).split("=", 1)
+                      if k.lower() == "referer":
+                          out_lines.append(f'#EXTVLCOPT:http-referer={v}\n')
+              elif not s.startswith("#"):
+                  out_lines.append(s + "\n")
+
+          with open("kodi_all.m3u8", "w", encoding="utf-8") as f:
+              f.writelines(out_lines)
+          EOF
+
+          rm -f src1.m3u8 src2.m3u
+
+      - name: 提交生成的 kodi_all.m3u8 到仓库
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          git add kodi_all.m3u8
+          git commit -m "chore: auto build kodi_all.m3u8" || exit 0
+          git push origin HEAD
