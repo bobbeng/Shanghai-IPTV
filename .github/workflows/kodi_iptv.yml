@@ -33,45 +33,42 @@ jobs:
               lines = f.readlines()
 
           out_lines = []
-          # 写入纯净全局头（保留完整 EPG 地址，不写全局 catchup 避免冲突）
           out_lines.append(f'#EXTM3U url-tvg="{epg_all}" x-tvg-url="{epg_all}"\n')
+
+          # 拆分 $ 和 { 避免触发 GitHub Actions 的表达式解析报错
+          b_time = "$" + "{(b)yyyyMMddHHmmss}"
+          e_time = "$" + "{(e)yyyyMMddHHmmss}"
 
           for i in range(len(lines)):
               s = lines[i].strip()
-              # 跳过旧文件头与 APTV 专有控制标签
               if not s or s.startswith("#EXTM3U") or s.startswith("#EXT-X-"):
                   continue
 
               if s.startswith("#EXTINF:"):
-                  # 1. 提取 APTV 非标准请求头属性
                   ua_match = re.search(r'http-user-agent="([^"]+)"', s)
                   ref_match = re.search(r'http-referer="([^"]+)"', s)
                   hdr_match = re.search(r'http-header="([^"]+)"', s)
 
-                  # 2. 清理原行中的非标准属性
                   s_clean = re.sub(r'\s*http-user-agent="[^"]+"', '', s)
                   s_clean = re.sub(r'\s*http-referer="[^"]+"', '', s_clean)
                   s_clean = re.sub(r'\s*http-header="[^"]+"', '', s_clean)
                   s_clean = re.sub(r'\s*catchup="[^"]+"', '', s_clean)
                   s_clean = re.sub(r'\s*catchup-source="[^"]+"', '', s_clean)
 
-                  # 3. 预读下一行的播放地址，自动匹配正确的回看时间参数拼接符（? 或 &）
                   next_url = lines[i + 1].strip() if i + 1 < len(lines) else ""
                   if "101.35.240.114" in next_url:
                       sep = "&" if "?" in next_url else "?"
-                      catchup_tag = f'catchup="append" catchup-source="{sep}playseek=${{(b)yyyyMMddHHmmss}}-${{(e)yyyyMMddHHmmss}}"'
+                      catchup_tag = f'catchup="append" catchup-source="{sep}playseek={b_time}-{e_time}"'
                       prefix, title = s_clean.rsplit(",", 1)
                       s_clean = f'{prefix} {catchup_tag},{title}'
 
                   out_lines.append(s_clean + "\n")
 
-                  # 4. 转换为 Kodi 认识的 #EXTVLCOPT 标准请求头行
                   if ua_match:
                       out_lines.append(f'#EXTVLCOPT:http-user-agent={ua_match.group(1)}\n')
                   if ref_match:
                       out_lines.append(f'#EXTVLCOPT:http-referer={ref_match.group(1)}\n')
                   if hdr_match and "=" in hdr_match.group(1):
-                      # 处理类似 http-header="Referer=https://..." 的写法
                       k, v = hdr_match.group(1).split("=", 1)
                       if k.lower() == "referer":
                           out_lines.append(f'#EXTVLCOPT:http-referer={v}\n')
