@@ -15,7 +15,7 @@ jobs:
       - name: 检出当前仓库
         uses: actions/checkout@v5
 
-      - name: 合并上海电信直播与网络回看源
+      - name: 合并上海电信直播与网络回看源（Kodi 管道请求头优化版）
         run: |
           HOST_PREFIX="raw."
           HOST_DOMAIN="githubusercontent.com"
@@ -38,7 +38,6 @@ jobs:
           e_time = "$" + "{(e)yyyyMMddHHmmss}"
 
           out_lines = []
-          # 【已替换为标准带 name 的文件头，确保 Kodi 100% 识别】
           out_lines.append(f'#EXTM3U name="上海电信IPTV" url-tvg="{epg_all}" x-tvg-url="{epg_all}"\n')
 
           # 1. 处理上海电信组播源 -> 归入「上海电信直播」
@@ -53,7 +52,7 @@ jobs:
                   else:
                       out_lines.append(s + "\n")
 
-          # 2. 处理网络回看源 -> 归入「网络回看频道」并精简为单行 UA 兼容旧版 Kodi
+          # 2. 处理网络回看源 -> 归入「网络回看频道」并使用 Kodi 管道参数传递请求头
           with open("src2.m3u", "r", encoding="utf-8", errors="ignore") as f:
               lines = f.readlines()
 
@@ -63,28 +62,46 @@ jobs:
                   continue
               if s.startswith("#EXTINF:"):
                   ua_match = re.search(r'http-user-agent="([^"]+)"', s)
+                  ref_match = re.search(r'http-referer="([^"]+)"', s)
+                  hdr_match = re.search(r'http-header="([^"]+)"', s)
 
                   s_clean = re.sub(r'\s*http-user-agent="[^"]+"', '', s)
                   s_clean = re.sub(r'\s*http-referer="[^"]+"', '', s_clean)
                   s_clean = re.sub(r'\s*http-header="[^"]+"', '', s_clean)
                   s_clean = re.sub(r'\s*catchup="[^"]+"', '', s_clean)
                   s_clean = re.sub(r'\s*catchup-source="[^"]+"', '', s_clean)
-
                   s_clean = re.sub(r'group-title="[^"]+"', f'group-title="{GROUP2_NAME}"', s_clean)
 
                   next_url = lines[i + 1].strip() if i + 1 < len(lines) else ""
                   if "101.35.240.114" in next_url:
-                      sep = "&" if "?" in next_url else "?"
-                      catchup_tag = f'catchup="append" catchup-source="{sep}playseek={b_time}-{e_time}"'
-                      prefix, title = s_clean.rsplit(",", 1)
-                      s_clean = f'{prefix} {catchup_tag},{title}'
+                      headers = []
+                      if ua_match:
+                          headers.append(f"User-Agent={ua_match.group(1)}")
+                      else:
+                          headers.append("User-Agent=AptvPlayer-UA")
 
-                  out_lines.append(s_clean + "\n")
-                  # 只保留单行 User-Agent，防止旧版 Kodi 解析连续多行 EXTVLCOPT 中断
-                  if ua_match:
-                      out_lines.append(f'#EXTVLCOPT:http-user-agent={ua_match.group(1)}\n')
-              elif not s.startswith("#"):
-                  out_lines.append(s + "\n")
+                      if ref_match:
+                          # 修正原列表中缺少斜杠的拼写错误 https:/aptv.app/ -> https://aptv.app
+                          ref_val = ref_match.group(1).replace("https:/aptv.app/", "https://aptv.app")
+                          headers.append(f"Referer={ref_val}")
+                      elif hdr_match and "=" in hdr_match.group(1):
+                          headers.append(hdr_match.group(1))
+                      else:
+                          headers.append("Referer=https://aptv.app")
+
+                      header_str = "|" + "&".join(headers)
+                      sep = "&" if "?" in next_url else "?"
+
+                      prefix, title = s_clean.rsplit(",", 1)
+                      catchup_url = f"{next_url}{sep}playseek={b_time}-{e_time}{header_str}"
+                      s_clean = f'{prefix} catchup="default" catchup-source="{catchup_url}",{title}'
+
+                      out_lines.append(s_clean + "\n")
+                      out_lines.append(f"{next_url}{header_str}\n")
+                  else:
+                      out_lines.append(s_clean + "\n")
+                      if next_url and not next_url.startswith("#"):
+                          out_lines.append(next_url + "\n")
 
           with open("kodi_all.m3u8", "w", encoding="utf-8") as f:
               f.writelines(out_lines)
@@ -97,5 +114,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@https://github.com"
           git add kodi_all.m3u8
-          git commit -m "chore: auto build kodi_all.m3u8" || exit 0
+          git commit -m "chore: auto build kodi_all.m3u8 with pipe headers" || exit 0
           git push origin HEAD
