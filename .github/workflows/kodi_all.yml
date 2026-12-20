@@ -39,7 +39,7 @@ jobs:
           e_time = "$" + "{(e)yyyyMMddHHmmss}"
 
           out_lines = []
-          out_lines.append(f'#EXTM3U name="上海电信IPTV" url-tvg="{epg_all}" x-tvg-url="{epg_all}"\n')
+          out_lines.append(f'#EXTM3U name="全屋融合IPTV" url-tvg="{epg_all}" x-tvg-url="{epg_all}"\n')
 
           # 1. 处理上海电信组播源 -> 归入「上海电信直播」
           with open("src1.m3u8", "r", encoding="utf-8", errors="ignore") as f:
@@ -53,36 +53,27 @@ jobs:
                   else:
                       out_lines.append(s + "\n")
 
-          # 2. 处理网络回看源 -> 替换为内网 Nginx 地址并修复回看参数
+          # 2. 处理网络回看源 -> 替换为内网 Nginx 地址并使用标准 ?playseek=
+          catchup_attr = f'catchup="append" catchup-source="?playseek={b_time}-{e_time}"'
           with open("src2.m3u", "r", encoding="utf-8", errors="ignore") as f:
-              lines = f.readlines()
+              for line in f:
+                  s = line.strip()
+                  if not s or s.startswith("#EXTM3U") or s.startswith("#EXT-X-"):
+                      continue
+                  if s.startswith("#EXTINF:"):
+                      s_clean = re.sub(r'\s*http-user-agent="[^"]+"', '', s)
+                      s_clean = re.sub(r'\s*http-referer="[^"]+"', '', s_clean)
+                      s_clean = re.sub(r'\s*http-header="[^"]+"', '', s_clean)
+                      s_clean = re.sub(r'\s*catchup="[^"]+"', '', s_clean)
+                      s_clean = re.sub(r'\s*catchup-source="[^"]+"', '', s_clean)
+                      s_clean = re.sub(r'group-title="[^"]+"', f'group-title="{GROUP2_NAME}"', s_clean)
 
-          for i in range(len(lines)):
-              s = lines[i].strip()
-              if not s or s.startswith("#EXTM3U") or s.startswith("#EXT-X-"):
-                  continue
-              if s.startswith("#EXTINF:"):
-                  # 剔除所有非标准 UA/Referer/Catchup 标签，保持最纯净的 Kodi 兼容格式
-                  s_clean = re.sub(r'\s*http-user-agent="[^"]+"', '', s)
-                  s_clean = re.sub(r'\s*http-referer="[^"]+"', '', s_clean)
-                  s_clean = re.sub(r'\s*http-header="[^"]+"', '', s_clean)
-                  s_clean = re.sub(r'\s*catchup="[^"]+"', '', s_clean)
-                  s_clean = re.sub(r'\s*catchup-source="[^"]+"', '', s_clean)
-                  s_clean = re.sub(r'group-title="[^"]+"', f'group-title="{GROUP2_NAME}"', s_clean)
-
-                  next_url = lines[i + 1].strip() if i + 1 < len(lines) else ""
-                  if "101.35.240.114:88" in next_url:
-                      local_url = next_url.replace("http://101.35.240.114:88", PROXY_URL)
-                      sep = "&" if "?" in local_url else "?"
-                      catchup_tag = f'catchup="append" catchup-source="{sep}playseek={b_time}-{e_time}"'
                       prefix, title = s_clean.rsplit(",", 1)
-                      s_clean = f'{prefix} {catchup_tag},{title}'
+                      s_clean = f'{prefix} {catchup_attr},{title}'
                       out_lines.append(s_clean + "\n")
-                      out_lines.append(local_url + "\n")
                   else:
-                      out_lines.append(s_clean + "\n")
-                      if next_url and not next_url.startswith("#"):
-                          out_lines.append(next_url + "\n")
+                      url = s.replace("http://101.35.240.114:88", PROXY_URL)
+                      out_lines.append(url + "\n")
 
           with open("kodi_all.m3u8", "w", encoding="utf-8") as f:
               f.writelines(out_lines)
@@ -95,5 +86,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@https://github.com"
           git add kodi_all.m3u8
-          git commit -m "chore: auto build kodi_all.m3u8 via local nginx proxy" || exit 0
+          git commit -m "chore: fix catchup syntax for kodi_all.m3u8" || exit 0
           git push origin HEAD
