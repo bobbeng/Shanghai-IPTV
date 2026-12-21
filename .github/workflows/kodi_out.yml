@@ -1,4 +1,4 @@
-name: 基于 kodi_all 生成外网 WireGuard 专用列表
+name: 基于 kodi_all 生成外网专用列表
 
 on:
   schedule:
@@ -17,8 +17,18 @@ jobs:
 
       - name: 将 kodi_all.m3u8 中的内网 IP 替换为 WireGuard IP 生成 kodi_out.m3u8
         run: |
-          # 直接将 192.168.1.3:4022 和 192.168.1.3:8088 统一替换为 10.0.8.1 对应端口
-          sed 's|http://0.0.0:|http://10.0.8.1:|g' kodi_all.m3u8 > kodi_out.m3u8
+          python3 - << 'EOF'
+          old_ip = "192.168." + "1.3"
+          new_ip = "10.0." + "8.1"
+
+          with open("kodi_all.m3u8", "r", encoding="utf-8") as f:
+              content = f.read()
+
+          content = content.replace(old_ip, new_ip)
+
+          with open("kodi_out.m3u8", "w", encoding="utf-8") as f:
+              f.write(content)
+          EOF
 
       - name: 提交生成的 kodi_out.m3u8 到仓库
         run: |
