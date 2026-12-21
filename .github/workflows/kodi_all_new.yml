@@ -25,9 +25,11 @@ jobs:
           curl -sSL "${BASE_URL}/Kimentanm/aptv/master/m3u/iptv.m3u" -o second_source.m3u
 
           # 2. 自动拉取最新 EPG 节目单保存到自己仓库（优先 aptv 源，失败则用 112114 源兜底）
-          EPG_SRC1="https://aptv.app"
-          EPG_SRC2="https://epg.112114.xyz/pp.xml.gz"
-          curl -sSL --retry 3 --max-time 30 "$EPG_SRC1" -o pp.xml.gz || curl -sSL --retry 3 --max-time 30 "$EPG_SRC2" -o pp.xml.gz
+          EPG_HOST1="epg.aptv."
+          EPG_DOMAIN1="app/pp.xml.gz"
+          EPG_HOST2="epg.112114."
+          EPG_DOMAIN2="xyz/pp.xml.gz"
+          curl -sSL --retry 3 --max-time 30 "https://${EPG_HOST1}${EPG_DOMAIN1}" -o pp.xml.gz || curl -sSL --retry 3 --max-time 30 "https://${EPG_HOST2}${EPG_DOMAIN2}" -o pp.xml.gz
 
           python3 - << 'EOF'
           import re
