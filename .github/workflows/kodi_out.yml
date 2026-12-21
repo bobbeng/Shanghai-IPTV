@@ -1,4 +1,4 @@
-name: 基于 kodi_all 生成外网专用列表
+name: 基于 kodi_all 生成外网 WireGuard 专用列表
 
 on:
   schedule:
@@ -24,6 +24,7 @@ jobs:
           with open("kodi_all.m3u8", "r", encoding="utf-8") as f:
               content = f.read()
 
+          # 全局替换（包含直播 URL 以及 catchup-source 属性里的回看 URL）
           content = content.replace(old_ip, new_ip)
 
           with open("kodi_out.m3u8", "w", encoding="utf-8") as f:
@@ -35,5 +36,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@https://github.com"
           git add kodi_out.m3u8
-          git commit -m "chore: auto build kodi_out.m3u8 for wireguard" || exit 0
+          git commit -m "chore: auto build kodi_out.m3u8 with default catchup" || exit 0
           git push origin HEAD
