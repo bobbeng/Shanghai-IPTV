@@ -42,7 +42,7 @@ jobs:
           NGINX_PROXY = "http://" + "192.168.1.3:8088"
 
           # 指向自己仓库自托管的 pp.xml.gz，彻底避免外部源超时
-          MY_EPG = "https://raw." + "https://githubusercontent.com"
+          MY_EPG = "https://raw." + "githubusercontent.com" + "/bobbeng/Shanghai-IPTV/refs/heads/master/pp.xml.gz"
 
           b_time = "$" + "{(b)yyyyMMddHHmmss}"
           e_time = "$" + "{(e)yyyyMMddHHmmss}"
