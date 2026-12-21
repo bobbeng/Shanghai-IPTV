@@ -1,4 +1,4 @@
-#EXTM3U name="全屋融合IPTV" url-tvg="https://raw.https://githubusercontent.com" x-tvg-url="https://raw.https://githubusercontent.com"
+#EXTM3U name="全屋融合IPTV" url-tvg="https://ghfast.top/https://raw.githubusercontent.com/bobbeng/Shanghai-IPTV/refs/heads/master/pp.xml.gz" x-tvg-url="https://ghfast.top/https://raw.githubusercontent.com/bobbeng/Shanghai-IPTV/refs/heads/master/pp.xml.gz"
 #EXTINF: -1 tvg-name="上海新闻综合" group-title="上海电信直播" tvg-id="上海新闻综合" tvg-logo="https://cdn.jsdelivr.net/gh/ihipop/Shanghai-IPTV@master/tv-logo/上海新闻综合.png", 上海新闻综合
 http://10.0.8.1:4022/rtp/233.18.204.57:5140
 #EXTINF: -1 tvg-name="东方卫视" group-title="上海电信直播" tvg-id="东方卫视" tvg-logo="https://cdn.jsdelivr.net/gh/ihipop/Shanghai-IPTV@master/tv-logo/东方卫视.png", 东方卫视
