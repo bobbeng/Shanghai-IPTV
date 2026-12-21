@@ -1,4 +1,4 @@
-name: 基于 kodi_all 生成外网 专用列表 NEW
+name: 基于 kodi_all_new 生成外网 专用列表 NEW
 
 on:
   schedule:
@@ -27,7 +27,7 @@ jobs:
           # 全局替换（包含直播 URL 以及 catchup-source 属性里的回看 URL）
           content = content.replace(old_ip, new_ip)
 
-          with open("kodi_out.m3u8", "w", encoding="utf-8") as f:
+          with open("kodi_out_new.m3u8", "w", encoding="utf-8") as f:
               f.write(content)
           EOF
 
