@@ -1,0 +1,110 @@
+name: 合并双源生成 Kodi 专用列表（含自托管 EPG 节目单）New
+
+on:
+  schedule:
+    - cron: '35 20 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-kodi-all:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出当前仓库
+        uses: actions/checkout@v5
+
+      - name: 下载节目单与频道源并合并
+        run: |
+          HOST_PREFIX="raw."
+          HOST_DOMAIN="githubusercontent.com"
+          BASE_URL="https://${HOST_PREFIX}${HOST_DOMAIN}"
+
+          # 1. 下载第二个源（直播+回看源）
+          curl -sSL "${BASE_URL}/Kimentanm/aptv/master/m3u/iptv.m3u" -o second_source.m3u
+
+          # 2. 自动拉取最新 EPG 节目单保存到自己仓库（优先 aptv 源，失败则用 112114 源兜底）
+          EPG_SRC1="https://aptv.app"
+          EPG_SRC2="https://epg.112114.xyz/pp.xml.gz"
+          curl -sSL --retry 3 --max-time 30 "$EPG_SRC1" -o pp.xml.gz || curl -sSL --retry 3 --max-time 30 "$EPG_SRC2" -o pp.xml.gz
+
+          python3 - << 'EOF'
+          import re
+          from urllib.parse import quote
+
+          GROUP1_NAME = "上海电信直播"
+          GROUP2_NAME = "网络回看频道"
+
+          OLD_SERVER = "http://" + "101.35.240.114:88"
+          NGINX_PROXY = "http://" + "192.168.1.3:8088"
+
+          # 指向自己仓库自托管的 pp.xml.gz，彻底避免外部源超时
+          MY_EPG = "https://raw." + "https://githubusercontent.com"
+
+          b_time = "$" + "{(b)yyyyMMddHHmmss}"
+          e_time = "$" + "{(e)yyyyMMddHHmmss}"
+
+          out_lines = []
+          out_lines.append(f'#EXTM3U name="全屋融合IPTV" url-tvg="{MY_EPG}" x-tvg-url="{MY_EPG}"\n')
+
+          # 处理上海电信组播源 -> 归入「上海电信直播」
+          with open("iptv_in.m3u8", "r", encoding="utf-8") as f:
+              for line in f:
+                  s = line.strip()
+                  if not s or s.startswith("#EXTM3U"):
+                      continue
+                  if s.startswith("#EXTINF:"):
+                      if 'group-title="' in s:
+                          s = re.sub(r'group-title="[^"]+"', f'group-title="{GROUP1_NAME}"', s)
+                      else:
+                          prefix, title = s.rsplit(",", 1)
+                          s = f'{prefix} group-title="{GROUP1_NAME}",{title}'
+                      out_lines.append(s + "\n")
+                  else:
+                      out_lines.append(s + "\n")
+
+          # 处理第二个源 -> 归入「网络回看频道」并写入完整回看 URL
+          with open("second_source.m3u", "r", encoding="utf-8", errors="ignore") as f:
+              lines = f.readlines()
+
+          for i in range(len(lines)):
+              s = lines[i].strip()
+              if not s or s.startswith("#EXTM3U") or s.startswith("#EXT-X-"):
+                  continue
+              if s.startswith("#EXTINF:"):
+                  s_clean = re.sub(r'\s*catchup="[^"]+"', '', s)
+                  s_clean = re.sub(r'\s*catchup-source="[^"]+"', '', s_clean)
+                  if 'group-title="' in s_clean:
+                      s_clean = re.sub(r'group-title="[^"]+"', f'group-title="{GROUP2_NAME}"', s_clean)
+                  else:
+                      prefix, title = s_clean.rsplit(",", 1)
+                      s_clean = f'{prefix} group-title="{GROUP2_NAME}",{title}'
+
+                  next_url = lines[i + 1].strip() if i + 1 < len(lines) else ""
+                  if next_url and not next_url.startswith("#"):
+                      local_url = next_url.replace(OLD_SERVER, NGINX_PROXY)
+                      local_url = quote(local_url, safe=':/?=&%+-_.~')
+                      
+                      if NGINX_PROXY in local_url:
+                          sep = "&" if "?" in local_url else "?"
+                          full_catchup_url = f"{local_url}{sep}playseek={b_time}-{e_time}"
+                          prefix, title = s_clean.rsplit(",", 1)
+                          s_clean = f'{prefix} catchup="default" catchup-source="{full_catchup_url}",{title}'
+                      
+                      out_lines.append(s_clean + "\n")
+                      out_lines.append(local_url + "\n")
+
+          with open("kodi_all_new.m3u8", "w", encoding="utf-8") as f:
+              f.writelines(out_lines)
+          EOF
+
+          rm -f second_source.m3u
+
+      - name: 提交生成的列表与节目单到仓库
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          git add kodi_all_new.m3u8 pp.xml.gz
+          git commit -m "chore: auto build kodi_all_new.m3u8 and self-hosted pp.xml.gz" || exit 0
+          git push origin HEAD
