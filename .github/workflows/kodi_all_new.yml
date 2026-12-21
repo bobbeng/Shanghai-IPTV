@@ -50,8 +50,8 @@ jobs:
 
           # 指向自己仓库自托管的 pp.xml.gz，并加上 ghfast.top 国内实时加速前缀
           ACCEL_PREFIX = "https://" + "ghfast.top/"
-          RAW_PREFIX = "https://raw." + "githubusercontent.com"
-          MY_EPG = f"{ACCEL_PREFIX}{RAW_PREFIX}/bobbeng/Shanghai-IPTV/refs/heads/master/pp.xml.gz"
+          RAW_PREFIX = "raw." + "githubusercontent.com"
+          MY_EPG = f"{ACCEL_PREFIX}https://{RAW_PREFIX}/bobbeng/Shanghai-IPTV/refs/heads/master/pp.xml.gz"
 
           b_time = "$" + "{(b)yyyyMMddHHmmss}"
           e_time = "$" + "{(e)yyyyMMddHHmmss}"
