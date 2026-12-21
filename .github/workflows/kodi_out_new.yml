@@ -1,0 +1,40 @@
+name: 基于 kodi_all 生成外网 专用列表 NEW
+
+on:
+  schedule:
+    - cron: '45 20 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-kodi-out:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出当前仓库
+        uses: actions/checkout@v5
+
+      - name: 将 kodi_all_new.m3u8 中的内网 IP 替换为 WireGuard IP 生成 kodi_out_new.m3u8
+        run: |
+          python3 - << 'EOF'
+          old_ip = "192.168." + "1.3"
+          new_ip = "10.0." + "8.1"
+
+          with open("kodi_all_new.m3u8", "r", encoding="utf-8") as f:
+              content = f.read()
+
+          # 全局替换（包含直播 URL 以及 catchup-source 属性里的回看 URL）
+          content = content.replace(old_ip, new_ip)
+
+          with open("kodi_out.m3u8", "w", encoding="utf-8") as f:
+              f.write(content)
+          EOF
+
+      - name: 提交生成的 kodi_out_new.m3u8 到仓库
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          git add kodi_out_new.m3u8
+          git commit -m "chore: auto build kodi_out_new.m3u8 with default catchup" || exit 0
+          git push origin HEAD
