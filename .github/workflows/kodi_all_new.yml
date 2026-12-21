@@ -49,12 +49,14 @@ jobs:
           NGINX_PROXY = "http://" + "192.168.1.3:8088"
 
           # 指向自己仓库自托管的 pp.xml.gz，并加上 ghfast.top 国内实时加速前缀
-          ACCEL_PREFIX = "https://" + "ghfast.top/"
-          RAW_PREFIX = "raw." + "githubusercontent.com"
-          MY_EPG = f"{ACCEL_PREFIX}https://{RAW_PREFIX}/bobbeng/Shanghai-IPTV/refs/heads/master/pp.xml.gz"
+          p1 = "https://" + "gh-proxy" + ".com/"
+          p2 = "raw.githubusercontent" + ".com/"
+          p3 = "bobbeng/Shanghai-IPTV/refs/heads/master/pp.xml.gz"
+          MY_EPG = p1 + p2 + p3
 
-          b_time = "$" + "{(b)yyyyMMddHHmmss}"
-          e_time = "$" + "{(e)yyyyMMddHHmmss}"
+          # Kodi PVR IPTV Simple Client 原生识别的起止时间占位符（UTC/本地时间）
+          kodi_start = "{Y}{m}{d}{H}{M}{S}"
+          kodi_end = "{Y:e}{m:e}{d:e}{H:e}{M:e}{S:e}"
 
           out_lines = []
           out_lines.append(f'#EXTM3U name="全屋融合IPTV" url-tvg="{MY_EPG}" x-tvg-url="{MY_EPG}"\n')
