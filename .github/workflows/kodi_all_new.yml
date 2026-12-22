@@ -54,9 +54,8 @@ jobs:
           MY_EPG = p1 + p2 + p3
 
           # Kodi PVR IPTV Simple Client 原生识别的起止时间占位符
-          d = "$"
-          kodi_start = f"{d}{{Y}}{d}{{m}}{d}{{d}}{d}{{H}}{d}{{M}}{d}{{S}}"
-          kodi_end = f"{d}{{Y:e}}{d}{{m:e}}{d}{{d:e}}{d}{{H:e}}{d}{{M:e}}{d}{{S:e}}"
+          kodi_start = "{Y}{m}{d}{H}{M}{S}"
+          kodi_end = "{Y:end}{m:end}{d:end}{H:end}{M:end}{S:end}"
 
           out_lines = []
           out_lines.append(f'#EXTM3U name="全屋融合IPTV" url-tvg="{MY_EPG}" x-tvg-url="{MY_EPG}"\n')
