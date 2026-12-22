@@ -24,17 +24,12 @@ jobs:
           # 1. 下载第二个源（直播+回看源）
           curl -fsSL -A "Mozilla/5.0" "${BASE_URL}/Kimentanm/aptv/master/m3u/iptv.m3u" -o second_source.m3u
 
-          # 2. 下载包含过去几天完整历史数据的全量 XML 并用 gzip 压缩为 pp.xml.gz
-          EPG_HOST1="epg.aptv."
-          EPG_PATH1="app/xml"
-          EPG_HOST2="epg.112114."
-          EPG_PATH2="xyz/pp.xml.gz"
-
-          if curl -fsSL -A "Mozilla/5.0" --retry 3 --max-time 45 "https://${EPG_HOST1}${EPG_PATH1}" -o full_epg.xml && [ -s full_epg.xml ]; then
+          # 2. 直接从 GitHub 内网拉取每日更新的全量 XML（100% 包含 CCTV1 与过去几天历史数据）并压缩为 pp.xml.gz
+          if curl -fsSL --retry 3 --max-time 45 "${BASE_URL}/fanmingming/live/main/e.xml" -o full_epg.xml && [ -s full_epg.xml ]; then
             gzip -9 -c full_epg.xml > pp.xml.gz
             rm -f full_epg.xml
           else
-            curl -fsSL -A "Mozilla/5.0" --retry 3 --max-time 30 "https://${EPG_HOST2}${EPG_PATH2}" -o pp.xml.gz || true
+            curl -fsSL --retry 3 --max-time 45 "${BASE_URL}/develop202/migu_video/refs/heads/main/playback.xml" -o full_epg.xml && gzip -9 -c full_epg.xml > pp.xml.gz && rm -f full_epg.xml
           fi
 
           python3 - << 'EOF'
