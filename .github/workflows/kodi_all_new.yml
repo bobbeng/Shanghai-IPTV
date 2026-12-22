@@ -95,7 +95,7 @@ jobs:
 
                   next_url = lines[i + 1].strip() if i + 1 < len(lines) else ""
                   if next_url and not next_url.startswith("#"):
-                      local_url = next_url.replace(OLD_SERVER, NGINX_PROXY)
+                      local_url = re.sub(r'https?://[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(?::[0-9]+)?(/(?:live|phenix)\.php)', rf'{NGINX_PROXY}\1', next_url)
                       local_url = quote(local_url, safe=':/?=&%+-_.~')
                       
                       if NGINX_PROXY in local_url:
