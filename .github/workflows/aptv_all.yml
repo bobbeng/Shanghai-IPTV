@@ -1,0 +1,110 @@
+name: 合并三源生成手机 APTV 专用订阅 (aptv_all.m3u8)
+
+on:
+  schedule:
+    - cron: '50 20 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-aptv-all:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出当前仓库
+        uses: actions/checkout@v5
+
+      - name: 下载并合并三个订阅源生成 aptv_all.m3u8
+        run: |
+          RAW_HOST="https://raw.githubusercontent.com"
+          
+          # 下载源1（如果仓库本地已有 iptv.m3u8 也可以直接读取，这里同时支持从远程拉取最新）
+          curl -fsSL "${RAW_HOST}/bobbeng/Shanghai-IPTV/refs/heads/master/iptv.m3u8" -o src1.m3u8 || cp iptv.m3u8 src1.m3u8
+          
+          # 下载源2（APTV 专用网络回看源）
+          curl -fsSL "${RAW_HOST}/Kimentanm/aptv/master/m3u/iptv.m3u" -o src2.m3u
+          
+          # 下载源3（TXT 格式广播源）
+          curl -fsSL "${RAW_HOST}/gaotianliuyun/gao/refs/heads/master/radio.txt" -o src3.txt
+
+          python3 - << 'EOF'
+          import re
+
+          GROUP1 = "上海电信直播"
+          GROUP2 = "网络回看频道"
+          GROUP3 = "广播频道"
+
+          # 拼接自托管加速 EPG 地址
+          p1 = "https://" + "gh-proxy" + ".com/"
+          p2 = "https://raw.githubusercontent" + ".com/"
+          p3 = "bobbeng/Shanghai-IPTV/refs/heads/master/pp.xml.gz"
+          MY_EPG = p1 + p2 + p3
+
+          b_time = "$" + "{(b)yyyyMMddHHmmss}"
+          e_time = "$" + "{(e)yyyyMMddHHmmss}"
+
+          out_lines = []
+          # 写入 APTV 专用全局头（包含 EPG 与全局 append 回看规则）
+          header = f'#EXTM3U name="APTV全屋融合" url-tvg="{MY_EPG}" x-tvg-url="{MY_EPG}" catchup="append" catchup-source="?playseek={b_time}-{e_time}"\n'
+          out_lines.append(header)
+
+          # 1. 处理源1：上海电信直播
+          with open("src1.m3u8", "r", encoding="utf-8", errors="ignore") as f:
+              for line in f:
+                  s = line.strip()
+                  if not s or s.startswith("#EXTM3U") or s.startswith("#EXT-X-"):
+                      continue
+                  if s.startswith("#EXTINF:"):
+                      if 'group-title="' in s:
+                          s = re.sub(r'group-title="[^"]+"', f'group-title="{GROUP1}"', s)
+                      else:
+                          prefix, title = s.rsplit(",", 1)
+                          s = f'{prefix} group-title="{GROUP1}",{title}'
+                      out_lines.append(s + "\n")
+                  else:
+                      out_lines.append(s + "\n")
+
+          # 2. 处理源2：网络回看频道（保持 APTV 原生参数与直连链接不做任何修改）
+          with open("src2.m3u", "r", encoding="utf-8", errors="ignore") as f:
+              for line in f:
+                  s = line.strip()
+                  if not s or s.startswith("#EXTM3U") or s.startswith("#EXT-X-"):
+                      continue
+                  if s.startswith("#EXTINF:"):
+                      if 'group-title="' in s:
+                          s = re.sub(r'group-title="[^"]+"', f'group-title="{GROUP2}"', s)
+                      else:
+                          prefix, title = s.rsplit(",", 1)
+                          s = f'{prefix} group-title="{GROUP2}",{title}'
+                      out_lines.append(s + "\n")
+                  else:
+                      out_lines.append(s + "\n")
+
+          # 3. 处理源3：radio.txt 转换为 M3U8 格式并归入「广播频道」
+          with open("src3.txt", "r", encoding="utf-8", errors="ignore") as f:
+              for line in f:
+                  s = line.strip()
+                  if not s or s.startswith("#") or ",#genre#" in s:
+                      continue
+                  if "," in s:
+                      name, url = s.split(",", 1)
+                      name = name.strip()
+                      url = url.strip()
+                      if name and url.startswith(("http://", "https://")):
+                          out_lines.append(f'#EXTINF:-1 tvg-name="{name}" group-title="{GROUP3}" radio="true",{name}\n')
+                          out_lines.append(f"{url}\n")
+
+          with open("aptv_all.m3u8", "w", encoding="utf-8") as f:
+              f.writelines(out_lines)
+          EOF
+
+          rm -f src1.m3u8 src2.m3u src3.txt
+
+      - name: 提交生成的 aptv_all.m3u8 到仓库
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          git add aptv_all.m3u8
+          git commit -m "chore: auto build aptv_all.m3u8" || exit 0
+          git push origin HEAD
