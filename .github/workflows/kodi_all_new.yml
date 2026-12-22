@@ -24,43 +24,79 @@ jobs:
           # 1. 下载第二个源（直播+回看源）
           curl -fsSL -A "Mozilla/5.0" "${BASE_URL}/Kimentanm/aptv/master/m3u/iptv.m3u" -o second_source.m3u
 
-          # 2. 双 EPG 源融合：全量央卫视源 (fanmingming) + 上海本地地面频道源 (erw)
+          # 2. 双 EPG 源融合：全量央卫视源 (fanmingming) + 上海本地地面频道源 (e.erw.cc/e.xml.gz)
+          SH_EPG_HOST="e.erw."
+          SH_EPG_PATH="cc/e.xml.gz"
           curl -fsSL -A "Mozilla/5.0" --retry 3 --max-time 45 "${BASE_URL}/fanmingming/live/main/e.xml" -o epg_main.xml || true
-          curl -fsSL -A "Mozilla/5.0" --retry 3 --max-time 45 "http://erw.cc" -o epg_sh.xml.gz || true
+          curl -fsSL -A "Mozilla/5.0" --retry 3 --max-time 45 "http://${SH_EPG_HOST}${SH_EPG_PATH}" -o epg_sh.xml.gz || true
 
           python3 - << 'EOF'
           import gzip
+          import copy
           import xml.etree.ElementTree as ET
 
           root_out = ET.Element("tv", {"generator-info-name": "Merged-EPG"})
           seen_channels = set()
 
-          def merge_xml_content(xml_bytes):
+          def add_channel_with_alias(ch_elem, orig_id, alias_id):
+              if alias_id and alias_id not in seen_channels:
+                  seen_channels.add(alias_id)
+                  new_ch = copy.deepcopy(ch_elem)
+                  new_ch.set("id", alias_id)
+                  for dn in new_ch.findall("display-name"):
+                      dn.text = alias_id
+                  root_out.append(new_ch)
+
+          def merge_xml_content(xml_bytes, is_shanghai=False):
               if not xml_bytes:
                   return
               try:
                   root = ET.fromstring(xml_bytes)
+                  id_map = {}
                   for ch in root.findall("channel"):
-                      cid = ch.get("id", "")
-                      if cid and cid not in seen_channels:
+                      cid = ch.get("id", "").strip()
+                      dn_elem = ch.find("display-name")
+                      dname = dn_elem.text.strip() if (dn_elem is not None and dn_elem.text) else cid
+                      if not cid:
+                          continue
+                      if cid not in seen_channels:
                           seen_channels.add(cid)
                           root_out.append(ch)
+                      # 为上海本地台自动建立别名映射（兼容「新闻综合」与「上海新闻综合」）
+                      if is_shanghai:
+                          aliases = {cid, dname}
+                          for name in list(aliases):
+                              if not name.startswith("上海") and any(k in name for k in ["新闻综合", "都市", "第一财经", "纪实", "五星", "哈哈", "炫动", "东方", "教育", "法治", "生活时尚"]):
+                                  aliases.add("上海" + name)
+                              if name == "都市频道":
+                                  aliases.add("上海都市")
+                              if name == "纪实人文":
+                                  aliases.add("上海纪实")
+                          id_map[cid] = aliases
+                          for al in aliases:
+                              add_channel_with_alias(ch, cid, al)
+
                   for prog in root.findall("programme"):
-                      root_out.append(prog)
+                      p_cid = prog.get("channel", "").strip()
+                      if is_shanghai and p_cid in id_map:
+                          for al in id_map[p_cid]:
+                              new_p = copy.deepcopy(prog)
+                              new_p.set("channel", al)
+                              root_out.append(new_p)
+                      else:
+                          root_out.append(prog)
               except Exception:
                   pass
 
-          # 1. 先加载全量央卫视源（含完整 CCTV1 及各卫视）
           try:
               with open("epg_main.xml", "rb") as f:
-                  merge_xml_content(f.read())
+                  merge_xml_content(f.read(), is_shanghai=False)
           except Exception:
               pass
 
-          # 2. 再补充上海本地专属源（自动补齐上海新闻综合、都市、第一财经、五星体育等本地台）
           try:
               with gzip.open("epg_sh.xml.gz", "rb") as f:
-                  merge_xml_content(f.read())
+                  merge_xml_content(f.read(), is_shanghai=True)
           except Exception:
               pass
 
