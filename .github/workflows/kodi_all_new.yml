@@ -55,7 +55,7 @@ jobs:
 
           # Kodi PVR IPTV Simple Client 原生识别的起止时间占位符
           kodi_start = "{Y}{m}{d}{H}{M}{S}"
-          kodi_end = "{Y:end}{m:end}{d:end}{H:end}{M:end}{S:end}"
+          full_catchup_url = f"{local_url}{sep}playseek={kodi_start}"
 
           out_lines = []
           out_lines.append(f'#EXTM3U name="全屋融合IPTV" url-tvg="{MY_EPG}" x-tvg-url="{MY_EPG}"\n')
