@@ -24,13 +24,53 @@ jobs:
           # 1. 下载第二个源（直播+回看源）
           curl -fsSL -A "Mozilla/5.0" "${BASE_URL}/Kimentanm/aptv/master/m3u/iptv.m3u" -o second_source.m3u
 
-          # 2. 直接从 GitHub 内网拉取每日更新的全量 XML（100% 包含 CCTV1 与过去几天历史数据）并压缩为 pp.xml.gz
-          if curl -fsSL --retry 3 --max-time 45 "${BASE_URL}/fanmingming/live/main/e.xml" -o full_epg.xml && [ -s full_epg.xml ]; then
-            gzip -9 -c full_epg.xml > pp.xml.gz
-            rm -f full_epg.xml
-          else
-            curl -fsSL --retry 3 --max-time 45 "${BASE_URL}/develop202/migu_video/refs/heads/main/playback.xml" -o full_epg.xml && gzip -9 -c full_epg.xml > pp.xml.gz && rm -f full_epg.xml
-          fi
+          # 2. 双 EPG 源融合：全量央卫视源 (fanmingming) + 上海本地地面频道源 (erw)
+          curl -fsSL -A "Mozilla/5.0" --retry 3 --max-time 45 "${BASE_URL}/fanmingming/live/main/e.xml" -o epg_main.xml || true
+          curl -fsSL -A "Mozilla/5.0" --retry 3 --max-time 45 "http://erw.cc" -o epg_sh.xml.gz || true
+
+          python3 - << 'EOF'
+          import gzip
+          import xml.etree.ElementTree as ET
+
+          root_out = ET.Element("tv", {"generator-info-name": "Merged-EPG"})
+          seen_channels = set()
+
+          def merge_xml_content(xml_bytes):
+              if not xml_bytes:
+                  return
+              try:
+                  root = ET.fromstring(xml_bytes)
+                  for ch in root.findall("channel"):
+                      cid = ch.get("id", "")
+                      if cid and cid not in seen_channels:
+                          seen_channels.add(cid)
+                          root_out.append(ch)
+                  for prog in root.findall("programme"):
+                      root_out.append(prog)
+              except Exception:
+                  pass
+
+          # 1. 先加载全量央卫视源（含完整 CCTV1 及各卫视）
+          try:
+              with open("epg_main.xml", "rb") as f:
+                  merge_xml_content(f.read())
+          except Exception:
+              pass
+
+          # 2. 再补充上海本地专属源（自动补齐上海新闻综合、都市、第一财经、五星体育等本地台）
+          try:
+              with gzip.open("epg_sh.xml.gz", "rb") as f:
+                  merge_xml_content(f.read())
+          except Exception:
+              pass
+
+          if len(seen_channels) > 0:
+              tree = ET.ElementTree(root_out)
+              with gzip.open("pp.xml.gz", "wb", compresslevel=9) as f_out:
+                  tree.write(f_out, encoding="utf-8", xml_declaration=True)
+          EOF
+
+          rm -f epg_main.xml epg_sh.xml.gz
 
           python3 - << 'EOF'
           import re
