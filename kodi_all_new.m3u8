@@ -285,12 +285,12 @@ http://192.168.1.3:8088/live.php?id=%E9%87%8D%E6%B8%A9%E7%BB%8F%E5%85%B8
 http://192.168.1.3:8088/live.php?id=%E7%BF%A1%E7%BF%A0%E5%8F%B0
 #EXTINF:-1 tvg-id="五星体育" tvg-name="五星体育" http-user-agent="iPhone" http-header="Referer=https://live.kankanews.com/" group-title="网络回看频道" catchup="default" catchup-source="http://192.168.1.3:8088/live.php?id=%E4%BA%94%E6%98%9F%E4%BD%93%E8%82%B2&playseek={Y}{m}{d}{H}{M}{S}",五星体育
 http://192.168.1.3:8088/live.php?id=%E4%BA%94%E6%98%9F%E4%BD%93%E8%82%B2
-#EXTINF:-1 tvg-id="凤凰资讯" tvg-name="凤凰资讯" http-user-agent="iPhone" group-title="网络回看频道" catchup="default" catchup-source="http://192.168.1.3:8088/phenix.php?id=fhzx&playseek={Y}{m}{d}{H}{M}{S}",凤凰资讯
-http://192.168.1.3:8088/phenix.php?id=fhzx
-#EXTINF:-1 tvg-id="凤凰中文" tvg-name="凤凰中文" http-user-agent="iPhone" group-title="网络回看频道" catchup="default" catchup-source="http://192.168.1.3:8088/phenix.php?id=fhzw&playseek={Y}{m}{d}{H}{M}{S}",凤凰中文
-http://192.168.1.3:8088/phenix.php?id=fhzw
-#EXTINF:-1 tvg-id="凤凰香港" tvg-name="凤凰香港" http-user-agent="iPhone" group-title="网络回看频道" catchup="default" catchup-source="http://192.168.1.3:8088/phenix.php?id=fhhk&playseek={Y}{m}{d}{H}{M}{S}",凤凰香港
-http://192.168.1.3:8088/phenix.php?id=fhhk
+#EXTINF:-1 tvg-id="凤凰资讯" tvg-name="凤凰资讯" http-user-agent="iPhone" group-title="网络回看频道",凤凰资讯
+http://101.35.240.114:88/phenix.php?id=fhzx|User-Agent=iPhone
+#EXTINF:-1 tvg-id="凤凰中文" tvg-name="凤凰中文" http-user-agent="iPhone" group-title="网络回看频道",凤凰中文
+http://101.35.240.114:88/phenix.php?id=fhzw|User-Agent=iPhone
+#EXTINF:-1 tvg-id="凤凰香港" tvg-name="凤凰香港" http-user-agent="iPhone" group-title="网络回看频道",凤凰香港
+http://101.35.240.114:88/phenix.php?id=fhhk|User-Agent=iPhone
 #EXTINF:-1 tvg-id="湖南卫视" tvg-name="湖南卫视" http-user-agent="AptvPlayer-UA" http-referer="https:/aptv.app/" group-title="网络回看频道" catchup="default" catchup-source="http://192.168.1.3:8088/live.php?id=%E6%B9%96%E5%8D%97%E5%8D%AB%E8%A7%86&playseek={Y}{m}{d}{H}{M}{S}",湖南卫视
 http://192.168.1.3:8088/live.php?id=%E6%B9%96%E5%8D%97%E5%8D%AB%E8%A7%86
 #EXTINF:-1 tvg-id="北京卫视" tvg-name="北京卫视" http-user-agent="AptvPlayer-UA" group-title="网络回看频道" catchup="default" catchup-source="http://192.168.1.3:8088/live.php?id=%E5%8C%97%E4%BA%AC%E5%8D%AB%E8%A7%86&playseek={Y}{m}{d}{H}{M}{S}",北京卫视
