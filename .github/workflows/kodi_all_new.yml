@@ -24,51 +24,11 @@ jobs:
           # 1. 下载第二个源（直播+回看源）
           curl -fsSL -A "Mozilla/5.0" "${BASE_URL}/Kimentanm/aptv/master/m3u/iptv.m3u" -o second_source.m3u
 
-          # 2. 双 EPG 源融合：fanmingming全量源 (含CCTV1) + Shanghai-IPTV原生支持的 epg.pw 源
-          curl -fsSL -A "Mozilla/5.0" --retry 3 --max-time 45 "${BASE_URL}/fanmingming/live/main/e.xml" -o epg_main.xml || true
-          curl -fsSL -A "Mozilla/5.0" --retry 3 --max-time 45 "https://epg.pw" -o epg_cn.xml.gz || true
-
-          python3 - << 'EOF'
-          import gzip
-          import xml.etree.ElementTree as ET
-
-          root_out = ET.Element("tv", {"generator-info-name": "Merged-EPG"})
-          seen_channels = set()
-
-          def merge_xml_content(xml_bytes):
-              if not xml_bytes:
-                  return
-              try:
-                  root = ET.fromstring(xml_bytes)
-                  for ch in root.findall("channel"):
-                      cid = ch.get("id", "").strip()
-                      if cid and cid not in seen_channels:
-                          seen_channels.add(cid)
-                          root_out.append(ch)
-                  for prog in root.findall("programme"):
-                      root_out.append(prog)
-              except Exception:
-                  pass
-
-          try:
-              with open("epg_main.xml", "rb") as f:
-                  merge_xml_content(f.read())
-          except Exception:
-              pass
-
-          try:
-              with gzip.open("epg_cn.xml.gz", "rb") as f:
-                  merge_xml_content(f.read())
-          except Exception:
-              pass
-
-          if len(seen_channels) > 0:
-              tree = ET.ElementTree(root_out)
-              with gzip.open("pp.xml.gz", "wb", compresslevel=9) as f_out:
-                  tree.write(f_out, encoding="utf-8", xml_declaration=True)
-          EOF
-
-          rm -f epg_main.xml epg_cn.xml.gz
+          # 2. 直接从 GitHub 内网拉取每日更新的全量 XML（含 CCTV1 及各卫视）并压缩为 pp.xml.gz
+          if curl -fsSL --retry 3 --max-time 45 "${BASE_URL}/fanmingming/live/main/e.xml" -o full_epg.xml && [ -s full_epg.xml ]; then
+            gzip -9 -c full_epg.xml > pp.xml.gz
+            rm -f full_epg.xml
+          fi
 
           python3 - << 'EOF'
           import re
