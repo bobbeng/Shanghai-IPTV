@@ -207,6 +207,15 @@ jobs:
 
                   next_url = lines[i + 1].strip() if i + 1 < len(lines) else ""
                   if next_url and not next_url.startswith("#"):
+                      # 替换已下线 404 的 phenix.php 为真实可用的凤凰卫视高清流 (.m3u8)
+                      p_host = "https://" + "playtv-live.ifeng." + "com/live/"
+                      if "phenix.php?id=fhzw" in next_url:
+                          next_url = p_host + "0603324_0.m3u8"
+                      elif "phenix.php?id=fhzx" in next_url:
+                          next_url = p_host + "0603325_0.m3u8"
+                      elif "phenix.php?id=fhhk" in next_url:
+                          next_url = p_host + "0603326_0.m3u8"
+
                       local_url = re.sub(r'https?://[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(?::[0-9]+)?(/live\.php)', rf'{NGINX_PROXY}\1', next_url)
                       local_url = quote(local_url, safe=':/?=&%+-_.~')
                       
