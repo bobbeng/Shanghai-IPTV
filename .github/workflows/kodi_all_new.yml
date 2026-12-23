@@ -44,8 +44,9 @@ jobs:
           p2 = "raw.githubusercontent" + ".com/"
           p3 = "bobbeng/Shanghai-IPTV/refs/heads/master/pp.xml.gz"
           MY_EPG = p1 + p2 + p3
-          ERW_EPG = "http://e.erw." + "cc/e.xml.gz"
-          ALL_EPG = f"{MY_EPG},{ERW_EPG}"
+          SH_EPG = "http://epg.51zmt." + "top:8000/e.xml.gz"
+          ALL_EPG = f"{MY_EPG},{SH_EPG}"
+
 
           # 只定义开始时间占位符（结束时间由本地 iptv_proxy.py 自动补全 +2 小时）
           kodi_start = "{Y}{m}{d}{H}{M}{S}"
