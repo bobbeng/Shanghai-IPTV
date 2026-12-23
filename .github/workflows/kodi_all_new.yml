@@ -60,12 +60,15 @@ jobs:
                   id_map = {}
                   new_cids_this_source = set()
 
+                  # 先统计当前 EPG 源中真正拥有节目单的 channel id，跳过空频道占位符
+                  valid_prog_cids = {p.get("channel", "").strip() for p in root.findall("programme") if p.get("channel")}
+
                   for ch in root.findall("channel"):
                       cid = ch.get("id", "").strip()
+                      if not cid or cid not in valid_prog_cids:
+                          continue
                       dn_elem = ch.find("display-name")
                       dname = dn_elem.text.strip() if (dn_elem is not None and dn_elem.text) else cid
-                      if not cid:
-                          continue
                       
                       aliases = {cid, dname}
                       for name in list(aliases):
@@ -76,18 +79,27 @@ jobs:
                                   aliases.add(name.replace("上海", "", 1))
                           if "都市" in name:
                               aliases.add("上海都市")
+                              aliases.add("都市频道")
                           if "纪实" in name:
                               aliases.add("上海纪实")
                           if "东方影视" in name:
                               aliases.add("东方影视")
+                              aliases.add("上海东方影视")
                           if "五星体育" in name:
                               aliases.add("五星体育")
+                              aliases.add("上海五星体育")
+                          if "第一财经" in name:
+                              aliases.add("第一财经")
+                              aliases.add("上海第一财经")
+                          if "新闻综合" in name:
+                              aliases.add("新闻综合")
+                              aliases.add("上海新闻综合")
                           if "上海教育" in name or "教育台" in name or "教育电视" in name:
                               aliases.add("上海教育")
+                              aliases.add("上海教育电视台")
 
                       valid_aliases = set()
                       for al in aliases:
-                          # 仅当该频道尚未在之前的数据源中获得节目单时才写入，避免重复冗余
                           if al not in channels_with_progs:
                               add_alias(ch, al)
                               valid_aliases.add(al)
