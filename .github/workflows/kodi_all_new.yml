@@ -24,9 +24,11 @@ jobs:
           # 1. 下载第二个源（直播+回看源）
           curl -fsSL -A "Mozilla/5.0" "${BASE_URL}/Kimentanm/aptv/master/m3u/iptv.m3u" -o second_source.m3u
 
-          # 2. 双 GitHub 内网全量 EPG 源融合（fanmingming 央卫视 + Guovin/iptv-api 全套地方台）
+          # 2. 双全量 EPG 源融合：fanmingming 央卫视全量 (补齐CCTV1) + 112114 全量源 (补齐全部上海地方台)
+          EPG2_HOST="epg.112114."
+          EPG2_PATH="xyz/pp.xml.gz"
           curl -fsSL --retry 3 --max-time 45 "${BASE_URL}/fanmingming/live/main/e.xml" -o epg1.xml || true
-          curl -fsSL --retry 3 --max-time 45 "${BASE_URL}/Guovin/iptv-api/gd/output/epg/epg.gz" -o epg2.xml.gz || true
+          curl -fsSL -A "Mozilla/5.0" --retry 3 --max-time 45 "https://${EPG2_HOST}${EPG2_PATH}" -o epg2.xml.gz || true
 
           python3 - << 'EOF'
           import gzip
