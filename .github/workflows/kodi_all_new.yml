@@ -24,19 +24,24 @@ jobs:
           # 1. 下载第二个源（直播+回看源）
           curl -fsSL -A "Mozilla/5.0" "${BASE_URL}/Kimentanm/aptv/master/m3u/iptv.m3u" -o second_source.m3u
 
-          # 2. 双全量 EPG 源融合：fanmingming 央卫视全量 (补齐CCTV1) + 112114 全量源 (补齐全部上海地方台)
+          # 2. 三全量 EPG 源融合：fanmingming (央卫视+CCTV1) + 112114 (地方台) + 136605 (补全上海教育/五星体育/东方影视)
           EPG2_HOST="epg.112114."
           EPG2_PATH="xyz/pp.xml.gz"
+          EPG3_HOST="epg.136605."
+          EPG3_PATH="xyz/3days.xml.gz"
+
           curl -fsSL --retry 3 --max-time 45 "${BASE_URL}/fanmingming/live/main/e.xml" -o epg1.xml || true
           curl -fsSL -A "Mozilla/5.0" --retry 3 --max-time 45 "https://${EPG2_HOST}${EPG2_PATH}" -o epg2.xml.gz || true
+          curl -fsSL -A "Mozilla/5.0" --retry 3 --max-time 45 "https://${EPG3_HOST}${EPG3_PATH}" -o epg3.xml.gz || true
 
           python3 - << 'EOF'
           import gzip
           import copy
           import xml.etree.ElementTree as ET
 
-          root_out = ET.Element("tv", {"generator-info-name": "Merged-All-EPG"})
+          root_out = ET.Element("tv", {"generator-info-name": "Merged-3Sources-EPG"})
           seen_channels = set()
+          channels_with_progs = set()
 
           def add_alias(ch_elem, alias_id):
               if alias_id and alias_id not in seen_channels:
@@ -53,15 +58,15 @@ jobs:
               try:
                   root = ET.fromstring(xml_bytes)
                   id_map = {}
+                  new_cids_this_source = set()
+
                   for ch in root.findall("channel"):
                       cid = ch.get("id", "").strip()
                       dn_elem = ch.find("display-name")
                       dname = dn_elem.text.strip() if (dn_elem is not None and dn_elem.text) else cid
                       if not cid:
                           continue
-                      if cid not in seen_channels:
-                          seen_channels.add(cid)
-                          root_out.append(ch)
+                      
                       aliases = {cid, dname}
                       for name in list(aliases):
                           if any(k in name for k in ["新闻综合", "都市", "第一财经", "纪实", "五星", "哈哈", "炫动", "东方", "教育", "法治", "生活时尚"]):
@@ -73,9 +78,21 @@ jobs:
                               aliases.add("上海都市")
                           if "纪实" in name:
                               aliases.add("上海纪实")
-                      id_map[cid] = aliases
+                          if "东方影视" in name:
+                              aliases.add("东方影视")
+                          if "五星体育" in name:
+                              aliases.add("五星体育")
+                          if "上海教育" in name or "教育台" in name or "教育电视" in name:
+                              aliases.add("上海教育")
+
+                      valid_aliases = set()
                       for al in aliases:
-                          add_alias(ch, al)
+                          # 仅当该频道尚未在之前的数据源中获得节目单时才写入，避免重复冗余
+                          if al not in channels_with_progs:
+                              add_alias(ch, al)
+                              valid_aliases.add(al)
+                      if valid_aliases:
+                          id_map[cid] = valid_aliases
 
                   for prog in root.findall("programme"):
                       p_cid = prog.get("channel", "").strip()
@@ -84,19 +101,29 @@ jobs:
                               new_p = copy.deepcopy(prog)
                               new_p.set("channel", al)
                               root_out.append(new_p)
-                      else:
-                          root_out.append(prog)
+                              new_cids_this_source.add(al)
+
+                  channels_with_progs.update(new_cids_this_source)
               except Exception:
                   pass
 
+          # 1. 第一优先级：fanmingming 全量央卫视源（含完整 CCTV1）
           try:
               with open("epg1.xml", "rb") as f:
                   merge_xml(f.read())
           except Exception:
               pass
 
+          # 2. 第二优先级：112114 源补充地方台
           try:
               with gzip.open("epg2.xml.gz", "rb") as f:
+                  merge_xml(f.read())
+          except Exception:
+              pass
+
+          # 3. 第三优先级：136605 源精准补齐上海教育、五星体育、东方影视等地面台
+          try:
+              with gzip.open("epg3.xml.gz", "rb") as f:
                   merge_xml(f.read())
           except Exception:
               pass
@@ -107,7 +134,8 @@ jobs:
                   tree.write(f_out, encoding="utf-8", xml_declaration=True)
           EOF
 
-          rm -f epg1.xml epg2.xml.gz
+          rm -f epg1.xml epg2.xml.gz epg3.xml.gz
+
 
           python3 - << 'EOF'
           import re
