@@ -207,8 +207,11 @@ jobs:
 
                   next_url = lines[i + 1].strip() if i + 1 < len(lines) else ""
                   if next_url and not next_url.startswith("#"):
-                      local_url = re.sub(r'https?://[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(?::[0-9]+)?(/(?:live|phenix)\.php)', rf'{NGINX_PROXY}\1', next_url)
+                      # 仅将 live.php 转发至本地 8088 代理；phenix.php 为无限长 FLV 流，直接由 Kodi 携带 User-Agent=iPhone 直连
+                      local_url = re.sub(r'https?://[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(?::[0-9]+)?(/live\.php)', rf'{NGINX_PROXY}\1', next_url)
                       local_url = quote(local_url, safe=':/?=&%+-_.~')
+                      if "phenix.php" in local_url:
+                          local_url = f"{local_url}|User-Agent=iPhone"
                       
                       if NGINX_PROXY in local_url:
                           sep = "&" if "?" in local_url else "?"
