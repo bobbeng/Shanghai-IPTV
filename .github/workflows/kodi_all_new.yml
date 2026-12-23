@@ -24,11 +24,88 @@ jobs:
           # 1. 下载第二个源（直播+回看源）
           curl -fsSL -A "Mozilla/5.0" "${BASE_URL}/Kimentanm/aptv/master/m3u/iptv.m3u" -o second_source.m3u
 
-          # 2. 直接从 GitHub 内网拉取每日更新的全量 XML（含 CCTV1 及各卫视）并压缩为 pp.xml.gz
-          if curl -fsSL --retry 3 --max-time 45 "${BASE_URL}/fanmingming/live/main/e.xml" -o full_epg.xml && [ -s full_epg.xml ]; then
-            gzip -9 -c full_epg.xml > pp.xml.gz
-            rm -f full_epg.xml
-          fi
+          # 2. 双 GitHub 内网全量 EPG 源融合（fanmingming 央卫视 + Guovin/iptv-api 全套地方台）
+          curl -fsSL --retry 3 --max-time 45 "${BASE_URL}/fanmingming/live/main/e.xml" -o epg1.xml || true
+          curl -fsSL --retry 3 --max-time 45 "${BASE_URL}/Guovin/iptv-api/gd/output/epg/epg.gz" -o epg2.xml.gz || true
+
+          python3 - << 'EOF'
+          import gzip
+          import copy
+          import xml.etree.ElementTree as ET
+
+          root_out = ET.Element("tv", {"generator-info-name": "Merged-All-EPG"})
+          seen_channels = set()
+
+          def add_alias(ch_elem, alias_id):
+              if alias_id and alias_id not in seen_channels:
+                  seen_channels.add(alias_id)
+                  new_ch = copy.deepcopy(ch_elem)
+                  new_ch.set("id", alias_id)
+                  for dn in new_ch.findall("display-name"):
+                      dn.text = alias_id
+                  root_out.append(new_ch)
+
+          def merge_xml(xml_bytes):
+              if not xml_bytes:
+                  return
+              try:
+                  root = ET.fromstring(xml_bytes)
+                  id_map = {}
+                  for ch in root.findall("channel"):
+                      cid = ch.get("id", "").strip()
+                      dn_elem = ch.find("display-name")
+                      dname = dn_elem.text.strip() if (dn_elem is not None and dn_elem.text) else cid
+                      if not cid:
+                          continue
+                      if cid not in seen_channels:
+                          seen_channels.add(cid)
+                          root_out.append(ch)
+                      aliases = {cid, dname}
+                      for name in list(aliases):
+                          if any(k in name for k in ["新闻综合", "都市", "第一财经", "纪实", "五星", "哈哈", "炫动", "东方", "教育", "法治", "生活时尚"]):
+                              if not name.startswith("上海"):
+                                  aliases.add("上海" + name)
+                              else:
+                                  aliases.add(name.replace("上海", "", 1))
+                          if "都市" in name:
+                              aliases.add("上海都市")
+                          if "纪实" in name:
+                              aliases.add("上海纪实")
+                      id_map[cid] = aliases
+                      for al in aliases:
+                          add_alias(ch, al)
+
+                  for prog in root.findall("programme"):
+                      p_cid = prog.get("channel", "").strip()
+                      if p_cid in id_map:
+                          for al in id_map[p_cid]:
+                              new_p = copy.deepcopy(prog)
+                              new_p.set("channel", al)
+                              root_out.append(new_p)
+                      else:
+                          root_out.append(prog)
+              except Exception:
+                  pass
+
+          try:
+              with open("epg1.xml", "rb") as f:
+                  merge_xml(f.read())
+          except Exception:
+              pass
+
+          try:
+              with gzip.open("epg2.xml.gz", "rb") as f:
+                  merge_xml(f.read())
+          except Exception:
+              pass
+
+          if len(seen_channels) > 0:
+              tree = ET.ElementTree(root_out)
+              with gzip.open("pp.xml.gz", "wb", compresslevel=9) as f_out:
+                  tree.write(f_out, encoding="utf-8", xml_declaration=True)
+          EOF
+
+          rm -f epg1.xml epg2.xml.gz
 
           python3 - << 'EOF'
           import re
@@ -44,8 +121,7 @@ jobs:
           p2 = "raw.githubusercontent" + ".com/"
           p3 = "bobbeng/Shanghai-IPTV/refs/heads/master/pp.xml.gz"
           MY_EPG = p1 + p2 + p3
-          SH_EPG = "http://epg.51zmt." + "top:8000/e.xml.gz"
-          ALL_EPG = f"{MY_EPG},{SH_EPG}"
+          ALL_EPG = MY_EPG
 
 
           # 只定义开始时间占位符（结束时间由本地 iptv_proxy.py 自动补全 +2 小时）
